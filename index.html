@@ -42,18 +42,20 @@ body::before {
 #setup-overlay {
   position: fixed; inset: 0; z-index: 500;
   background: rgba(245,242,236,0.96);
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: flex-start; justify-content: center;
   padding: 24px;
   backdrop-filter: blur(4px);
+  overflow-y: auto;
 }
 .setup-box {
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 16px;
-  padding: 40px;
+  padding: 32px;
   max-width: 580px; width: 100%;
   box-shadow: var(--shadow);
   position: relative; z-index: 1;
+  margin: auto;
 }
 .setup-box h2 {
   font-family: 'Syne', sans-serif;
@@ -416,7 +418,7 @@ header {
       </div>
       <div class="setup-field full">
         <label>Supabase Anon Key（公開金鑰）</label>
-        <input type="text" id="cfg-key" placeholder="eyJhbGci...">
+        <input type="text" id="cfg-key" placeholder="eyJhbGci... 或 sb_publishable_...">
       </div>
       <div class="setup-field full">
         <label>Google Vision API Key（OCR 用，可選）</label>
@@ -646,7 +648,7 @@ window.signIn = async function() {
   if (!supabase) { alert('請先完成設定'); return; }
   await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.href }
+    options: { redirectTo: 'https://dahranandgarden.github.io/document-manager/' }
   });
 };
 window.signOut = async function() {
