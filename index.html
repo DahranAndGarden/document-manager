@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧文件管理系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Noto+Sans+TC:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f2ec;
+  --surface: #faf8f4;
+  --surface2: #efeae0;
+  --border: #d8d0c0;
+  --ink: #1a1612;
+  --ink-dim: #8c8070;
+  --accent: #c84b2f;
+  --accent2: #2f6bc8;
+  --green: #2a7a4b;
+  --radius: 10px;
+  --shadow: 0 2px 12px rgba(26,22,18,0.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans TC', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* grain overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity: 0.5;
+}
+
+/* ── SETUP OVERLAY ── */
+#setup-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(245,242,236,0.96);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  backdrop-filter: blur(4px);
+}
+.setup-box {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 40px;
+  max-width: 580px; width: 100%;
+  box-shadow: var(--shadow);
+  position: relative; z-index: 1;
+}
+.setup-box h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.5rem; font-weight: 800;
+  color: var(--accent); margin-bottom: 6px;
+}
+.setup-box > p { color: var(--ink-dim); font-size: 0.88rem; margin-bottom: 24px; line-height: 1.7; }
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.setup-field label {
+  display: block; font-size: 0.72rem;
+  font-family: 'DM Mono', monospace;
+  color: var(--ink-dim); margin-bottom: 5px;
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+.setup-field input {
+  width: 100%; padding: 9px 12px;
+  background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: 8px; color: var(--ink); font-size: 0.85rem;
+  font-family: 'DM Mono', monospace;
+  transition: border-color 0.2s;
+}
+.setup-field input:focus { outline: none; border-color: var(--accent); }
+.setup-field.full { grid-column: 1 / -1; }
+#save-config {
+  width: 100%; padding: 13px;
+  background: var(--accent); color: white;
+  border: none; border-radius: 8px;
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  font-size: 0.95rem; cursor: pointer;
+  transition: opacity 0.2s; margin-top: 4px;
+}
+#save-config:hover { opacity: 0.88; }
+.setup-note {
+  margin-top: 16px; padding: 14px 16px;
+  background: rgba(200,75,47,0.06);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.8rem; color: var(--ink-dim); line-height: 1.8;
+}
+.setup-note a { color: var(--accent); }
+.setup-note code {
+  background: var(--surface2); padding: 1px 5px;
+  border-radius: 3px; font-family: 'DM Mono', monospace; font-size: 0.82rem;
+}
+
+/* ── HEADER ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 32px; height: 60px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 1px 8px rgba(26,22,18,0.06);
+}
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800; font-size: 1.1rem;
+  color: var(--ink); letter-spacing: -0.01em;
+}
+.logo em { color: var(--accent); font-style: normal; }
+
+#auth-section { display: flex; align-items: center; gap: 12px; }
+#user-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 4px 12px 4px 4px;
+  font-size: 0.82rem; color: var(--ink-dim);
+}
+#user-chip img { width: 28px; height: 28px; border-radius: 50%; }
+.btn-auth {
+  padding: 7px 18px; border-radius: 8px;
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  font-size: 0.82rem; cursor: pointer; border: none;
+  transition: all 0.2s;
+}
+.btn-login { background: var(--accent); color: white; }
+.btn-logout { background: transparent; border: 1.5px solid var(--border) !important; color: var(--ink-dim); }
+.btn-logout:hover { border-color: var(--accent) !important; color: var(--accent); }
+.btn-settings {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: var(--surface2); border: 1.5px solid var(--border);
+  cursor: pointer; font-size: 1rem; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.btn-settings:hover { border-color: var(--accent); }
+
+/* ── APP ── */
+#app { display: none; position: relative; z-index: 1; }
+#app.visible { display: block; }
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  height: calc(100vh - 60px);
+}
+
+/* ── CALENDAR ── */
+.cal-panel {
+  border-right: 1.5px solid var(--border);
+  display: flex; flex-direction: column;
+  background: var(--surface);
+}
+.panel-label {
+  padding: 16px 24px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-label h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.cal-body { flex: 1; padding: 16px; overflow: hidden; }
+#cal-frame { width: 100%; height: 100%; border: none; border-radius: var(--radius); }
+.cal-setup {
+  width: 100%; height: 100%;
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 16px; text-align: center; padding: 32px;
+}
+.cal-setup svg { color: var(--ink-dim); opacity: 0.4; }
+.cal-setup p { color: var(--ink-dim); font-size: 0.85rem; line-height: 1.6; }
+.cal-input-row { display: flex; gap: 8px; width: 100%; max-width: 340px; }
+.cal-input-row input {
+  flex: 1; padding: 9px 12px;
+  background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: 8px; color: var(--ink); font-size: 0.83rem;
+  font-family: 'DM Mono', monospace;
+}
+.cal-input-row input:focus { outline: none; border-color: var(--accent2); }
+.cal-input-row button {
+  padding: 9px 16px; background: var(--accent2); color: white;
+  border: none; border-radius: 8px; font-size: 0.83rem;
+  font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer;
+}
+.cal-hint { font-size: 0.75rem !important; color: var(--ink-dim) !important; }
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  display: flex; flex-direction: column;
+  background: var(--bg); overflow: hidden;
+}
+.tabs {
+  display: flex; background: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+}
+.tab {
+  flex: 1; padding: 14px 6px;
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); cursor: pointer;
+  border: none; background: none;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--ink); }
+
+.tab-content { display: none; flex: 1; overflow-y: auto; padding: 20px; flex-direction: column; gap: 14px; }
+.tab-content.active { display: flex; }
+
+/* ── UPLOAD ── */
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 28px 20px; text-align: center; cursor: pointer;
+  transition: all 0.2s; position: relative;
+  background: var(--surface);
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(200,75,47,0.03); }
+.upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-icon { font-size: 1.8rem; margin-bottom: 8px; }
+.upload-zone p { color: var(--ink-dim); font-size: 0.83rem; }
+.upload-zone strong { color: var(--accent); }
+
+#preview-img {
+  width: 100%; border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  display: none; max-height: 180px; object-fit: cover;
+}
+
+#status-bar {
+  padding: 10px 14px; border-radius: 8px;
+  font-size: 0.8rem; font-family: 'DM Mono', monospace;
+  display: none;
+}
+#status-bar.info { background: rgba(47,107,200,0.08); border: 1px solid rgba(47,107,200,0.25); color: var(--accent2); display: block; }
+#status-bar.success { background: rgba(42,122,75,0.08); border: 1px solid rgba(42,122,75,0.25); color: var(--green); display: block; }
+#status-bar.error { background: rgba(200,75,47,0.08); border: 1px solid rgba(200,75,47,0.25); color: var(--accent); display: block; }
+
+.field-box {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+}
+.field-box label {
+  display: block; font-size: 0.7rem;
+  font-family: 'DM Mono', monospace; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--ink-dim); margin-bottom: 8px;
+}
+.field-box textarea {
+  width: 100%; min-height: 90px; resize: vertical;
+  background: transparent; border: none;
+  color: var(--ink); font-size: 0.85rem; line-height: 1.7;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+.field-box textarea:focus { outline: none; }
+
+.meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fgroup label {
+  display: block; font-size: 0.7rem;
+  font-family: 'DM Mono', monospace; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--ink-dim); margin-bottom: 5px;
+}
+.fgroup input {
+  width: 100%; padding: 9px 12px;
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 8px; color: var(--ink); font-size: 0.85rem;
+  transition: border-color 0.2s;
+}
+.fgroup input:focus { outline: none; border-color: var(--accent); }
+
+.btn-main {
+  width: 100%; padding: 13px;
+  background: var(--accent); color: white;
+  border: none; border-radius: 8px;
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  font-size: 0.9rem; cursor: pointer;
+  transition: opacity 0.2s;
+}
+.btn-main:hover { opacity: 0.88; }
+.btn-main:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ── SEARCH ── */
+.search-row { display: flex; gap: 8px; }
+.search-row input {
+  flex: 1; padding: 10px 14px;
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 8px; color: var(--ink); font-size: 0.88rem;
+  transition: border-color 0.2s;
+}
+.search-row input:focus { outline: none; border-color: var(--accent2); }
+.search-row button {
+  padding: 10px 16px; background: var(--accent2); color: white;
+  border: none; border-radius: 8px; font-family: 'Syne', sans-serif;
+  font-weight: 700; font-size: 0.82rem; cursor: pointer;
+}
+.date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.date-row input {
+  padding: 9px 12px; background: var(--surface);
+  border: 1.5px solid var(--border); border-radius: 8px;
+  color: var(--ink); font-size: 0.83rem;
+}
+.date-row input:focus { outline: none; border-color: var(--accent2); }
+
+#docs-list { display: flex; flex-direction: column; gap: 10px; }
+.doc-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 14px; cursor: pointer;
+  transition: all 0.18s; box-shadow: var(--shadow);
+}
+.doc-card:hover { border-color: var(--accent2); transform: translateY(-1px); }
+.doc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.doc-tag-chip {
+  font-size: 0.7rem; font-family: 'DM Mono', monospace;
+  background: rgba(47,107,200,0.1); color: var(--accent2);
+  padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(47,107,200,0.2);
+}
+.doc-date-txt { font-size: 0.72rem; color: var(--ink-dim); font-family: 'DM Mono', monospace; }
+.doc-excerpt { font-size: 0.82rem; color: var(--ink-dim); line-height: 1.5; }
+.doc-thumb {
+  width: 100%; height: 72px; object-fit: cover;
+  border-radius: 6px; margin-top: 10px;
+  border: 1px solid var(--border);
+}
+.empty-msg { text-align: center; padding: 40px; color: var(--ink-dim); font-size: 0.85rem; }
+
+/* ── STATS ── */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 20px 16px; text-align: center;
+  box-shadow: var(--shadow);
+}
+.stat-n {
+  font-family: 'Syne', sans-serif; font-size: 2.2rem; font-weight: 800;
+  color: var(--accent); line-height: 1;
+}
+.stat-l { font-size: 0.75rem; color: var(--ink-dim); margin-top: 6px; }
+.tag-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 14px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+  font-size: 0.85rem; margin-bottom: 6px;
+}
+.tag-row span:last-child {
+  font-family: 'Syne', sans-serif; font-weight: 700;
+  color: var(--accent);
+}
+.section-label {
+  font-size: 0.7rem; font-family: 'DM Mono', monospace;
+  text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--ink-dim); margin-bottom: 10px; margin-top: 4px;
+}
+
+/* ── MODAL ── */
+#doc-modal {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(26,22,18,0.6); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 24px;
+}
+#doc-modal.open { display: flex; }
+.modal-inner {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 16px; max-width: 620px; width: 100%;
+  max-height: 82vh; overflow-y: auto; padding: 28px;
+  box-shadow: 0 20px 60px rgba(26,22,18,0.2);
+}
+.modal-hd { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.modal-hd h3 { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; }
+.modal-close {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  color: var(--ink-dim); padding: 5px 14px; border-radius: 6px;
+  cursor: pointer; font-size: 0.8rem; font-family: 'Syne', sans-serif; font-weight: 700;
+}
+.modal-img { width: 100%; border-radius: 8px; margin-bottom: 16px; border: 1px solid var(--border); }
+.modal-body { font-size: 0.87rem; line-height: 1.85; color: var(--ink); white-space: pre-wrap; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.spinner {
+  display: inline-block; width: 12px; height: 12px;
+  border: 2px solid rgba(255,255,255,0.3); border-top-color: white;
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+  vertical-align: middle; margin-right: 6px;
+}
+.spinner.dark { border-color: rgba(26,22,18,0.15); border-top-color: var(--ink); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 860px) {
+  .main-grid { grid-template-columns: 1fr; grid-template-rows: 42vh 1fr; }
+  .cal-panel { border-right: none; border-bottom: 1.5px solid var(--border); }
+}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup-overlay">
+  <div class="setup-box">
+    <h2>⚙ Supabase 設定</h2>
+    <p>輸入你的 Supabase 專案資訊。資訊只存在瀏覽器本地，不會傳到任何地方。</p>
+    <div class="setup-grid">
+      <div class="setup-field full">
+        <label>Supabase URL</label>
+        <input type="text" id="cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co">
+      </div>
+      <div class="setup-field full">
+        <label>Supabase Anon Key（公開金鑰）</label>
+        <input type="text" id="cfg-key" placeholder="eyJhbGci...">
+      </div>
+      <div class="setup-field full">
+        <label>Google Vision API Key（OCR 用，可選）</label>
+        <input type="text" id="cfg-vision" placeholder="AIzaSy...（沒有可留空，手動輸入文字）">
+      </div>
+    </div>
+    <button id="save-config">儲存並開始使用</button>
+    <div class="setup-note">
+      📌 <strong>如何取得 Supabase 設定？</strong><br>
+      1. 前往 <a href="https://supabase.com" target="_blank">supabase.com</a> → 免費註冊 → 建立新專案<br>
+      2. 左側選單 <code>Project Settings → API</code> → 複製 <code>URL</code> 與 <code>anon public</code> key<br>
+      3. 依下方 SQL 指令建立資料表與 Storage bucket<br>
+      4. <a href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank">啟用 Google Vision API</a> 並建立 API Key（每月 1000 次免費）
+      <br><br>
+      📋 <strong>需執行的 SQL（在 Supabase SQL Editor 貼上執行）：</strong><br>
+      <code>
+        CREATE TABLE documents (<br>
+        &nbsp;&nbsp;id uuid DEFAULT gen_random_uuid() PRIMARY KEY,<br>
+        &nbsp;&nbsp;user_id uuid REFERENCES auth.users(id),<br>
+        &nbsp;&nbsp;image_url text,<br>
+        &nbsp;&nbsp;ocr_text text,<br>
+        &nbsp;&nbsp;doc_date date,<br>
+        &nbsp;&nbsp;tag text,<br>
+        &nbsp;&nbsp;created_at timestamptz DEFAULT now()<br>
+        );<br>
+        ALTER TABLE documents ENABLE ROW LEVEL SECURITY;<br>
+        CREATE POLICY "own docs" ON documents FOR ALL USING (auth.uid() = user_id);<br>
+        CREATE INDEX ON documents USING GIN (to_tsvector('simple', coalesce(ocr_text,'')));
+      </code>
+      <br><br>
+      🗂️ <strong>Storage bucket：</strong> 在 Supabase → Storage → New Bucket → 名稱填 <code>documents</code>，設為 Private
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">智慧文件<em>管理</em></div>
+  <div id="auth-section">
+    <button class="btn-settings" onclick="document.getElementById('setup-overlay').style.display='flex'" title="設定">⚙</button>
+    <span id="user-display"></span>
+  </div>
+</header>
+
+<!-- APP -->
+<div id="app">
+  <div class="main-grid">
+
+    <!-- LEFT: CALENDAR -->
+    <div class="cal-panel">
+      <div class="panel-label">
+        <h2>📅 Google Calendar</h2>
+      </div>
+      <div class="cal-body">
+        <div class="cal-setup" id="cal-setup">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="4" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+          </svg>
+          <p>輸入你的 Google Calendar ID 嵌入日曆</p>
+          <div class="cal-input-row">
+            <input type="text" id="cal-input" placeholder="your@gmail.com">
+            <button onclick="loadCal()">載入</button>
+          </div>
+          <p class="cal-hint">需將日曆設為「公開」· 設定 → 分享 → 取得 Calendar ID</p>
+        </div>
+        <iframe id="cal-frame" style="display:none"></iframe>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-panel">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('upload',this)">📤 上傳</button>
+        <button class="tab" onclick="switchTab('search',this)">🔍 搜索</button>
+        <button class="tab" onclick="switchTab('stats',this)">📊 統計</button>
+      </div>
+
+      <!-- UPLOAD -->
+      <div class="tab-content active" id="tab-upload">
+        <div class="upload-zone" id="drop-zone">
+          <input type="file" id="file-input" accept="image/*" onchange="onFile(this.files[0])">
+          <div class="upload-icon">🖼️</div>
+          <p><strong>點擊或拖曳</strong>上傳圖片</p>
+          <p style="font-size:0.75rem;margin-top:4px;">JPG、PNG、WEBP</p>
+        </div>
+        <img id="preview-img" alt="預覽">
+        <div id="status-bar"></div>
+        <div class="field-box">
+          <label>OCR 文字內容</label>
+          <textarea id="ocr-text" placeholder="上傳圖片後自動 OCR，或手動輸入..."></textarea>
+        </div>
+        <div class="meta-row">
+          <div class="fgroup">
+            <label>文件日期</label>
+            <input type="date" id="doc-date">
+          </div>
+          <div class="fgroup">
+            <label>分類標籤</label>
+            <input type="text" id="doc-tag" placeholder="發票、報告、筆記...">
+          </div>
+        </div>
+        <button class="btn-main" id="save-btn" onclick="saveDoc()">💾 儲存到資料庫</button>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="tab-content" id="tab-search">
+        <div class="search-row">
+          <input type="text" id="kw-input" placeholder="關鍵字搜索..." onkeydown="if(event.key==='Enter')doSearch()">
+          <button onclick="doSearch()">搜索</button>
+        </div>
+        <div class="date-row">
+          <input type="date" id="d-from">
+          <input type="date" id="d-to">
+        </div>
+        <button class="btn-main" onclick="doSearch()" style="background:var(--accent2)">🔍 篩選查詢</button>
+        <div id="docs-list"><div class="empty-msg">按下篩選查詢載入文件</div></div>
+      </div>
+
+      <!-- STATS -->
+      <div class="tab-content" id="tab-stats">
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-n" id="s-total">—</div><div class="stat-l">總文件數</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-month">—</div><div class="stat-l">本月上傳</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-chars">—</div><div class="stat-l">OCR 總字數</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-tags">—</div><div class="stat-l">標籤種類</div></div>
+        </div>
+        <button class="btn-main" onclick="loadStats()" style="background:var(--green)">🔄 重新整理</button>
+        <div>
+          <div class="section-label">標籤分布</div>
+          <div id="tag-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="doc-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-inner">
+    <div class="modal-hd">
+      <h3 id="m-title"></h3>
+      <button class="modal-close" onclick="closeModal()">關閉</button>
+    </div>
+    <img id="m-img" class="modal-img" alt="">
+    <div class="modal-body" id="m-body"></div>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+let supabase = null;
+let currentUser = null;
+let selectedFile = null;
+
+// ── CONFIG ──
+function getCfg() {
+  return {
+    url: localStorage.getItem('sb_url') || '',
+    key: localStorage.getItem('sb_key') || '',
+    vision: localStorage.getItem('sb_vision') || ''
+  };
+}
+
+window.saveConfig = async function() {
+  const url = document.getElementById('cfg-url').value.trim();
+  const key = document.getElementById('cfg-key').value.trim();
+  const vision = document.getElementById('cfg-vision').value.trim();
+  if (!url || !key) { alert('請填入 Supabase URL 和 Anon Key'); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  if (vision) localStorage.setItem('sb_vision', vision);
+  document.getElementById('setup-overlay').style.display = 'none';
+  init();
+};
+
+document.getElementById('save-config').addEventListener('click', saveConfig);
+
+// Pre-fill
+const c = getCfg();
+if (c.url) document.getElementById('cfg-url').value = c.url;
+if (c.key) document.getElementById('cfg-key').value = c.key;
+if (c.vision) document.getElementById('cfg-vision').value = c.vision;
+
+function init() {
+  const cfg = getCfg();
+  if (!cfg.url || !cfg.key) {
+    document.getElementById('setup-overlay').style.display = 'flex';
+    return;
+  }
+  document.getElementById('setup-overlay').style.display = 'none';
+  supabase = createClient(cfg.url, cfg.key);
+  checkSession();
+}
+
+async function checkSession() {
+  const { data: { session } } = await supabase.auth.getSession();
+  setUser(session?.user || null);
+  supabase.auth.onAuthStateChange((_, session) => setUser(session?.user || null));
+}
+
+function setUser(user) {
+  currentUser = user;
+  const ud = document.getElementById('user-display');
+  if (user) {
+    ud.innerHTML = `
+      <div id="user-chip">
+        <img src="${user.user_metadata?.avatar_url || ''}" alt="" onerror="this.style.display='none'">
+        <span>${user.user_metadata?.full_name || user.email}</span>
+      </div>
+      <button class="btn-auth btn-logout" onclick="signOut()">登出</button>`;
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('app').classList.add('visible');
+    // restore calendar
+    const cal = localStorage.getItem('cal_id');
+    if (cal) { document.getElementById('cal-input').value = cal; loadCal(); }
+  } else {
+    ud.innerHTML = `<button class="btn-auth btn-login" onclick="signIn()">Google 登入</button>`;
+    document.getElementById('app').style.display = 'none';
+  }
+}
+
+window.signIn = async function() {
+  if (!supabase) { alert('請先完成設定'); return; }
+  await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.href }
+  });
+};
+window.signOut = async function() {
+  await supabase.auth.signOut();
+};
+
+// ── CALENDAR ──
+window.loadCal = function() {
+  const id = document.getElementById('cal-input').value.trim();
+  if (!id) return;
+  localStorage.setItem('cal_id', id);
+  const src = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(id)}&ctz=Asia%2FTaipei&bgcolor=%23f5f2ec&color=%23c84b2f&showTitle=0&showNav=1&showPrint=0&showTabs=0&showCalendars=0&mode=MONTH`;
+  const fr = document.getElementById('cal-frame');
+  fr.src = src; fr.style.display = 'block';
+  document.getElementById('cal-setup').style.display = 'none';
+};
+
+// ── FILE + OCR ──
+window.onFile = async function(file) {
+  if (!file) return;
+  selectedFile = file;
+  const prev = document.getElementById('preview-img');
+  prev.src = URL.createObjectURL(file); prev.style.display = 'block';
+  document.getElementById('doc-date').value = new Date().toISOString().split('T')[0];
+
+  const vision = getCfg().vision;
+  if (!vision) { setStatus('未設定 Vision API Key，請手動輸入文字', 'info'); return; }
+
+  setStatus('<span class="spinner dark"></span> OCR 辨識中...', 'info');
+  try {
+    const b64 = await toB64(file);
+    const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${vision}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ image: { content: b64 }, features: [{ type: 'TEXT_DETECTION' }] }] })
+    });
+    const d = await res.json();
+    const txt = d.responses?.[0]?.fullTextAnnotation?.text || '';
+    document.getElementById('ocr-text').value = txt;
+    setStatus('✅ OCR 完成！', 'success');
+  } catch(e) { setStatus('OCR 失敗：' + e.message, 'error'); }
+};
+
+function toB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+// drag & drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); onFile(e.dataTransfer.files[0]); });
+
+// ── SAVE ──
+window.saveDoc = async function() {
+  if (!currentUser) { setStatus('請先登入', 'error'); return; }
+  if (!selectedFile) { setStatus('請先選擇圖片', 'error'); return; }
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  setStatus('<span class="spinner dark"></span> 上傳中...', 'info');
+  try {
+    // upload image to Storage
+    const path = `${currentUser.id}/${Date.now()}_${selectedFile.name}`;
+    const { error: upErr } = await supabase.storage.from('documents').upload(path, selectedFile);
+    if (upErr) throw upErr;
+
+    // get public URL (signed URL for private bucket)
+    const { data: urlData } = await supabase.storage.from('documents').createSignedUrl(path, 60 * 60 * 24 * 365);
+    const imageUrl = urlData?.signedUrl || '';
+
+    const ocr = document.getElementById('ocr-text').value.trim();
+    const tag = document.getElementById('doc-tag').value.trim();
+    const date = document.getElementById('doc-date').value;
+
+    const { error: dbErr } = await supabase.from('documents').insert({
+      user_id: currentUser.id,
+      image_url: imageUrl,
+      ocr_text: ocr,
+      tag, doc_date: date || null
+    });
+    if (dbErr) throw dbErr;
+
+    setStatus('✅ 文件已儲存！', 'success');
+    selectedFile = null;
+    document.getElementById('preview-img').style.display = 'none';
+    document.getElementById('ocr-text').value = '';
+    document.getElementById('doc-tag').value = '';
+    document.getElementById('file-input').value = '';
+  } catch(e) {
+    setStatus('儲存失敗：' + e.message, 'error');
+  }
+  btn.disabled = false;
+};
+
+// ── SEARCH ──
+window.doSearch = async function() {
+  if (!currentUser) { return; }
+  const kw = document.getElementById('kw-input').value.trim();
+  const from = document.getElementById('d-from').value;
+  const to = document.getElementById('d-to').value;
+  const list = document.getElementById('docs-list');
+  list.innerHTML = '<div class="empty-msg">載入中...</div>';
+
+  try {
+    let q = supabase.from('documents').select('*')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false });
+
+    if (kw) q = q.ilike('ocr_text', `%${kw}%`);
+    if (from) q = q.gte('doc_date', from);
+    if (to) q = q.lte('doc_date', to);
+
+    const { data, error } = await q.limit(50);
+    if (error) throw error;
+
+    if (!data.length) { list.innerHTML = '<div class="empty-msg">找不到符合的文件</div>'; return; }
+    list.innerHTML = data.map(d => `
+      <div class="doc-card" onclick='openModal(${JSON.stringify(d)})'>
+        <div class="doc-top">
+          <span class="doc-tag-chip">${d.tag || '未分類'}</span>
+          <span class="doc-date-txt">${d.doc_date || ''}</span>
+        </div>
+        <div class="doc-excerpt">${(d.ocr_text || '').slice(0, 90)}${(d.ocr_text?.length||0) > 90 ? '…' : ''}</div>
+        ${d.image_url ? `<img class="doc-thumb" src="${d.image_url}" alt="">` : ''}
+      </div>`).join('');
+  } catch(e) {
+    list.innerHTML = `<div class="empty-msg" style="color:var(--accent)">查詢失敗：${e.message}</div>`;
+  }
+};
+
+// ── STATS ──
+window.loadStats = async function() {
+  if (!currentUser) return;
+  try {
+    const { data } = await supabase.from('documents').select('*').eq('user_id', currentUser.id);
+    if (!data) return;
+    const now = new Date();
+    const thisMonth = data.filter(d => {
+      const dt = new Date(d.created_at);
+      return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+    });
+    const totalChars = data.reduce((a, d) => a + (d.ocr_text?.length || 0), 0);
+    const tagSet = new Set(data.map(d => d.tag).filter(Boolean));
+    document.getElementById('s-total').textContent = data.length;
+    document.getElementById('s-month').textContent = thisMonth.length;
+    document.getElementById('s-chars').textContent = totalChars > 999 ? (totalChars/1000).toFixed(1)+'K' : totalChars;
+    document.getElementById('s-tags').textContent = tagSet.size;
+
+    const tagCount = {};
+    data.forEach(d => { if (d.tag) tagCount[d.tag] = (tagCount[d.tag] || 0) + 1; });
+    const tl = document.getElementById('tag-list');
+    tl.innerHTML = Object.entries(tagCount).sort((a,b)=>b[1]-a[1]).map(([t,n]) =>
+      `<div class="tag-row"><span>${t}</span><span>${n} 件</span></div>`).join('') || '<div style="color:var(--ink-dim);font-size:0.85rem">尚無標籤資料</div>';
+  } catch(e) { console.error(e); }
+};
+
+// ── MODAL ──
+window.openModal = function(d) {
+  document.getElementById('m-title').textContent = `${d.tag || '未分類'} · ${d.doc_date || '無日期'}`;
+  const mi = document.getElementById('m-img');
+  if (d.image_url) { mi.src = d.image_url; mi.style.display = 'block'; } else { mi.style.display = 'none'; }
+  document.getElementById('m-body').textContent = d.ocr_text || '（無文字內容）';
+  document.getElementById('doc-modal').classList.add('open');
+};
+window.closeModal = function() { document.getElementById('doc-modal').classList.remove('open'); };
+
+// ── TABS ──
+window.switchTab = function(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'stats') loadStats();
+};
+
+function setStatus(msg, type) {
+  const b = document.getElementById('status-bar');
+  b.innerHTML = msg; b.className = type;
+}
+
+// START
+init();
+</script>
+</body>
+</html>
